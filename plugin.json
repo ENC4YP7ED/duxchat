@@ -1,0 +1,24 @@
+{
+  "id": "duxChat",
+  "name": "DuxChat",
+  "description": "Read-only local messaging archive for Dux Modular Shell",
+  "version": "0.1.0",
+  "author": "DuxChat contributors",
+  "license": "MIT",
+  "icon": "forum",
+  "type": "widget",
+  "component": "./BarWidget.qml",
+  "capabilities": [
+    "dankbar-widget"
+  ],
+  "requires_dms": ">=2.0.0",
+  "dependencies": [
+    "python3",
+    "wacli",
+    "qs"
+  ],
+  "permissions": [
+    "process"
+  ]
+}
+

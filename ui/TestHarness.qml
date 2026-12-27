@@ -37,10 +37,25 @@ ShellRoot {
                     win.step = 2
                 } else if (win.step === 2 && !panel.busy && panel.messages.length === 2) {
                     if (panel.messages[0].body !== "A clean start for DuxChat." || panel.messages[1].mine !== true) { console.error("DUXCHAT_UI_FAIL bad data"); Qt.exit(1); return }
+                    if (!panel.nextCursor || !panel.more || panel.loadedPages !== 1) {
+                        console.error("DUXCHAT_UI_FAIL first cursor"); Qt.exit(1); return
+                    }
+                    panel.execute("older",panel.selectedChat)
+                    win.step = 3
+                } else if (win.step === 3 && !panel.busy && panel.messages.length === 3) {
+                    if (panel.more || panel.nextCursor || panel.loadedPages !== 2 ||
+                        panel.messages[0].body !== "Earlier: the design notes are ready.") {
+                        console.error("DUXCHAT_UI_FAIL continuation"); Qt.exit(1); return
+                    }
+                    panel.filterText = "earlier"
+                    if (panel.visibleMessages.length !== 1 || panel.visibleMessages[0].body !== panel.messages[0].body) {
+                        console.error("DUXCHAT_UI_FAIL loaded filter"); Qt.exit(1); return
+                    }
+                    panel.filterText = ""
                     panel.draftText = "Synthetic draft <plain text>"
                     if (!panel.previewDraft() || panel.preview.jid !== panel.selectedChat ||
-                        !panel.simulateSend() || panel.simulateSend() || panel.messages.length !== 3 ||
-                        panel.messages[2].body !== "Synthetic draft <plain text>") {
+                        !panel.simulateSend() || panel.simulateSend() || panel.messages.length !== 4 ||
+                        panel.messages[3].body !== "Synthetic draft <plain text>") {
                         console.error("DUXCHAT_UI_FAIL preview confirmation"); Qt.exit(1); return
                     }
                     panel.draftText = "Wrong recipient guard"; panel.previewDraft()
@@ -54,9 +69,17 @@ ShellRoot {
                     if (panel.canSimulate || panel.simulateSend()) {
                         console.error("DUXCHAT_UI_FAIL non-demo send"); Qt.exit(1); return
                     }
+                    panel.messages = [{author:"fixture",body:"old"}]
+                    panel.nextCursor = "synthetic-token"
+                    panel.seenCursors = ["synthetic-token"]
+                    panel.operation = "older"
+                    panel.accept(JSON.stringify({ok:true,data:{rows:[],has_more:true,next_cursor:"synthetic-token"}}))
+                    if (panel.messages.length || panel.nextCursor || panel.loadedPages) {
+                        console.error("DUXCHAT_UI_FAIL cursor loop retained partial pages"); Qt.exit(1); return
+                    }
                     panel.clearArchive()
                     if (panel.chats.length !== 0 || panel.messages.length !== 0 || panel.selectedChat !== "") { console.error("DUXCHAT_UI_FAIL stale data"); Qt.exit(1); return }
-                    console.info("DUXCHAT_UI_PASS empty initial state, native panel, explicit synthetic accounts, demo chat list, two messages, one synthetic confirmed draft, duplicate and cross-account rejection, clear")
+                    console.info("DUXCHAT_UI_PASS empty initial state, native panel, explicit synthetic accounts, demo chat list, two message pages, exact in-memory filter, stale cursor discard, one synthetic confirmed draft, duplicate and cross-account rejection, clear")
                     Qt.exit(0)
                 }
             }

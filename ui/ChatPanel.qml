@@ -28,6 +28,26 @@ Rectangle {
     property string panel: "#171717"
     property string lastSync: ""
     property bool more: false
+    property string nextCursor: ""
+    property var seenCursors: []
+    property int loadedPages: 0
+    readonly property int pageBudget: 5
+    property string filterText: ""
+    readonly property var visibleMessages: {
+        const query = filterText.trim().toLowerCase()
+        if (!query) return messages
+        return messages.filter(function(row) {
+            return row.body.toLowerCase().includes(query) || row.author.toLowerCase().includes(query)
+        })
+    }
+    function clearHistory() {
+        messages = []; lastSync = ""; more = false
+        nextCursor = ""; seenCursors = []; loadedPages = 0
+    }
+    function invalidateHistory() {
+        clearHistory(); clearDraft()
+        notice = "Local history changed or continuation unavailable. Refresh to restart; partial pages were discarded."
+    }
     property string draftText: ""
     property var preview: null
     property bool canCompose: !!selectedChat && !!accountMode && !busy
@@ -35,7 +55,9 @@ Rectangle {
                                preview.mode === accountMode && preview.account === activeAccount &&
                                preview.jid === selectedChat && preview.body === draftText
 
-    onSelectedChatChanged: clearDraft()
+    onSelectedChatChanged: {
+        clearDraft(); clearHistory(); filterText = ""
+    }
     onActiveAccountChanged: clearDraft()
     onAccountModeChanged: clearDraft()
     onDraftTextChanged: preview = null
@@ -98,7 +120,8 @@ Rectangle {
     }
     function clearArchive() {
         clearDraft()
-        chats = []; messages = []; selectedChat = ""; selectedTitle = ""; lastSync = ""; more = false
+        clearHistory(); filterText = ""
+        chats = []; selectedChat = ""; selectedTitle = ""
     }
     function selectMode(mode, name) {
         if (busy) return
@@ -109,16 +132,23 @@ Rectangle {
     }
     function execute(kind, jid) {
         if (busy || !accountMode) return
+        if (kind === "older" && (!nextCursor || loadedPages >= pageBudget || jid !== selectedChat ||
+                seenCursors.includes(nextCursor))) return
         operation = kind
-        if (kind === "messages") { preview = null; messages = []; lastSync = ""; more = false }
+        if (kind === "messages") { preview = null; clearHistory() }
+        if (kind === "older") preview = null
         notice = "Reading " + (kind === "status" ? "local status" : kind) + "…"
         if (!backendPath) { notice = "Adapter path unavailable."; return }
         const adapter = backendPath
-        let argv = ["python3", adapter, kind]
+        let argv = ["python3", adapter, kind === "older" ? "messages" : kind]
         if (accountMode === "demo") argv.push("--demo")
         else if (accountMode === "named") argv.push("--account", activeAccount)
         else argv.push("--default")
-        if (kind === "messages") argv.push("--chat", jid)
+        if (kind === "messages" || kind === "older") argv.push("--chat", jid)
+        if (kind === "older") {
+            argv.push("--cursor", nextCursor)
+            seenCursors = seenCursors.concat([nextCursor])
+        }
         bridge.command = argv
         bridge.running = true
     }
@@ -128,6 +158,7 @@ Rectangle {
             if (!response.ok) {
                 notice = String(response.error || "Local archive unavailable.")
                 if (operation === "chats") clearArchive()
+                if (operation === "older") invalidateHistory()
                 return
             }
             const data = response.data
@@ -139,12 +170,22 @@ Rectangle {
                 chats = data.rows
                 messages = []; selectedChat = ""; selectedTitle = ""
                 notice = chats.length ? "" : "No conversations in the retained archive."
-            } else if (operation === "messages") {
-                messages = data.rows
+            } else if (operation === "messages" || operation === "older") {
+                const continuation = data.next_cursor || ""
+                if (continuation && seenCursors.includes(continuation)) {
+                    invalidateHistory(); return
+                }
+                const appendOlder = operation === "older"
+                const count = data.rows.length
+                messages = appendOlder ? data.rows.concat(messages) : data.rows
+                loadedPages++
                 lastSync = data.last_sync_at || ""
                 more = data.has_more
+                nextCursor = continuation
                 notice = messages.length ? "" : "No retained messages for this conversation."
-                Qt.callLater(function() { messageList.positionViewAtEnd() })
+                if (appendOlder && !filterText) {
+                    Qt.callLater(function() { messageList.positionViewAtIndex(count, ListView.Beginning) })
+                } else if (!appendOlder) Qt.callLater(function() { messageList.positionViewAtEnd() })
             } else {
                 notice = (data.authenticated ? "Linked" : "Not linked") + " · " +
                          (data.archive_available ? "Archive available" : "Archive unavailable") +
@@ -153,6 +194,7 @@ Rectangle {
         } catch (_) {
             notice = "The local adapter returned an invalid response."
             if (operation === "chats") clearArchive()
+            if (operation === "older") invalidateHistory()
         }
     }
 
@@ -311,12 +353,36 @@ Rectangle {
                     Text { Layout.fillWidth: true; text: root.selectedTitle || "Select a conversation"; textFormat: Text.PlainText; color: root.themeText; font.pixelSize: 16; font.bold: true; elide: Text.ElideRight }
                     Text { visible: root.lastSync !== ""; Layout.fillWidth: true; text: "Last recorded sync: " + root.lastSync; color: root.muted; textFormat: Text.PlainText; font.pixelSize: 10; elide: Text.ElideRight }
                     Rectangle { Layout.fillWidth: true; height: 1; color: root.borderColor }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.selectedChat !== ""
+                        TextField {
+                            id: filterField
+                            Layout.fillWidth: true
+                            placeholderText: "Filter loaded messages"
+                            maximumLength: 160
+                            color: root.themeText
+                            placeholderTextColor: root.muted
+                            onTextChanged: if (text !== root.filterText) root.filterText = text
+                            Connections {
+                                target: root
+                                function onFilterTextChanged() {
+                                    if (filterField.text !== root.filterText) filterField.text = root.filterText
+                                }
+                            }
+                            background: Rectangle { radius: 8; color: "#202020"; border.color: "#383838" }
+                        }
+                        Text {
+                            text: root.visibleMessages.length + " / " + root.messages.length
+                            color: root.muted; font.pixelSize: 10
+                        }
+                    }
                     ListView {
                         id: messageList
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
-                        model: root.messages
+                        model: root.visibleMessages
                         spacing: 8
                         delegate: Item {
                             required property var modelData
@@ -341,7 +407,22 @@ Rectangle {
                             }
                         }
                     }
-                    Text { visible: root.more; Layout.fillWidth: true; text: "More local history exists. Pagination is not yet available."; font.pixelSize: 10; color: root.muted; wrapMode: Text.Wrap }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.more
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.loadedPages >= root.pageBudget ? "Loaded page limit reached." :
+                                  !root.nextCursor ? "More history; this archive cannot provide a continuation." :
+                                  "More retained local history is available."
+                            font.pixelSize: 10; color: root.muted; wrapMode: Text.Wrap
+                        }
+                        DuxButton {
+                            text: "Older"
+                            enabled: !root.busy && !!root.nextCursor && root.loadedPages < root.pageBudget
+                            onClicked: root.execute("older", root.selectedChat)
+                        }
+                    }
                     ColumnLayout {
                         Layout.fillWidth: true
                         visible: root.selectedChat !== ""

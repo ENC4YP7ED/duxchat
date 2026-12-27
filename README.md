@@ -1,8 +1,8 @@
-# DuxChat 0.1.1
+# DuxChat 0.2.0
 
 A native, independently written Dux Modular Shell (DMS) add-on for browsing a local WhatsApp archive. DuxChat is a new implementation inspired by the feature goals of DankChat; it is not a fork, does not reuse its implementation, and is not affiliated with it, Dux Labs or WhatsApp.
 
-**Development preview:** read-only conversations, retained messages and account status. There is no pairing, messaging, background sync, read-receipt transmission, media download, Telegram support or automatic migration in this release.
+**Development preview:** read-only conversations, retained messages, explicit account discovery and status, local draft preview and synthetic sending. There is no pairing, remote messaging, background sync, read-receipt transmission, media download, Telegram support or automatic migration in this release.
 
 ## Install on DMS 2.1.2
 
@@ -35,7 +35,7 @@ The native Dux forum icon opens a popout. Right-click opens the independent regu
 qs --no-duplicate --path "$dest/ui/shell.qml"
 ```
 
-Start with **Demo** (synthetic conversations; no local store opened). To view an archive, explicitly enter a configured account name and click Load, or deliberately select Default. DuxChat never selects an account on startup. It does not configure or manage the account or launch wacli's sync process. Pairing and sync are managed separately by the user with upstream wacli; no need to change existing account settings.
+Start with **Demo** (synthetic conversations; no local store opened). To view an archive, click Accounts to discover configured names, select a name and click Load. You can also enter a name manually, or explicitly select Default. Account discovery itself does not open a chat archive. DuxChat never selects an account on startup. It does not configure or manage the account or launch wacli's sync process. Drafts are held in memory; Preview shows the exact account, recipient identifier and full scrollable body. Demo mode allows one local simulated confirmation; real accounts cannot send from this release. Changing accounts or chats discards drafts; no draft or simulation is saved. Pairing and sync are managed separately by the user with upstream wacli; no need to change existing account settings.
 
 ## Why this differs from the old addon
 

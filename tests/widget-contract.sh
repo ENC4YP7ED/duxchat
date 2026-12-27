@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT HUP INT TERM
-mkdir -p "$tmp/config/Common" "$tmp/config/Modules/Plugins"
+mkdir -p "$tmp/config/Common" "$tmp/config/Modules/Plugins" "$tmp/config/DCommon/Widgets"
 mkdir -m700 "$tmp/runtime" "$tmp/home"
 cp BarWidget.qml "$tmp/config/"
 cp -R ui backend "$tmp/config/"
@@ -16,7 +16,15 @@ QML
 cat > "$tmp/config/Common/Theme.qml" <<'QML'
 pragma Singleton
 import QtQuick
-QtObject { property color surfaceText: "#ededed" }
+QtObject { property color surfaceText: "#ededed"; property color widgetIconColor: "#ededed" }
+QML
+cat > "$tmp/config/DCommon/Widgets/DIcon.qml" <<'QML'
+import QtQuick
+Item {
+    property string name: ""
+    property int size: 16
+    property color color: "#ededed"
+}
 QML
 cat > "$tmp/config/Modules/Plugins/PluginComponent.qml" <<'QML'
 import QtQuick
@@ -60,7 +68,7 @@ ShellRoot {
                     const pill = widget.horizontalBarPill.createObject(holder)
                     const vertical = widget.verticalBarPill.createObject(holder)
                     win.panel = widget.popoutContent.createObject(holder)
-                    if (!pill || !vertical || !win.panel || win.panel.accountMode !== "" || widget.pluginId !== "duxChat") {
+                    if (!pill || !vertical || pill.name !== "forum" || vertical.name !== "forum" || !win.panel || win.panel.accountMode !== "" || widget.pluginId !== "duxChat") {
                         console.error("DUXCHAT_WIDGET_FAIL contract"); Qt.exit(1); return
                     }
                     win.panel.selectMode("demo","")

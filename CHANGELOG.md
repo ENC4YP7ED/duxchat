@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 — 2026-12-27
+
+- Use the native Dux forum icon for horizontal and vertical bar pills.
+- Verify both icon names in the isolated widget contract; no account or messaging behavior changes.
+
 ## 0.1.0 — 2026-12-27
 
 - Independently authored DMS widget with a native QML popout and standalone regular window.

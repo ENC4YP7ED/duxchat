@@ -1,4 +1,4 @@
-# DuxChat 0.1.0
+# DuxChat 0.1.1
 
 A native, independently written Dux Modular Shell (DMS) add-on for browsing a local WhatsApp archive. DuxChat is a new implementation inspired by the feature goals of DankChat; it is not a fork, does not reuse its implementation, and is not affiliated with it, Dux Labs or WhatsApp.
 
@@ -29,7 +29,7 @@ dms ipc call plugins enable duxChat
 dms ipc call plugins status duxChat
 ```
 
-The left pill opens a popout. Right-click opens the independent regular window. You can also launch the window without enabling a plugin:
+The native Dux forum icon opens a popout. Right-click opens the independent regular window. You can also launch the window without enabling a plugin:
 
 ```sh
 qs --no-duplicate --path "$dest/ui/shell.qml"

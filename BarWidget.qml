@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.Common
 import qs.Modules.Plugins
+import qs.DCommon.Widgets
 import "ui" as Chat
 
 PluginComponent {
@@ -18,14 +19,18 @@ PluginComponent {
     }
 
     horizontalBarPill: Component {
-        Row {
-            spacing: 6
-            Text { text: "◉"; color: Theme.surfaceText; font.pixelSize: root.iconSize }
-            Text { text: "Chat"; color: Theme.surfaceText; font.pixelSize: root.textSize }
+        DIcon {
+            name: "forum"
+            size: root.iconSize
+            color: Theme.widgetIconColor
         }
     }
     verticalBarPill: Component {
-        Text { text: "◉"; color: Theme.surfaceText; font.pixelSize: root.iconSize }
+        DIcon {
+            name: "forum"
+            size: root.iconSize
+            color: Theme.widgetIconColor
+        }
     }
     popoutContent: Component {
         Chat.ChatPanel {

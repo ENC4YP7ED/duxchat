@@ -2,7 +2,7 @@
   "id": "duxChat",
   "name": "DuxChat",
   "description": "Read-only local messaging archive for Dux Modular Shell",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": "DuxChat contributors",
   "license": "MIT",
   "icon": "forum",

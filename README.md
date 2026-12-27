@@ -1,8 +1,8 @@
-# DuxChat 0.3.0
+# DuxChat 0.4.0
 
-A native, independently written Dux Modular Shell (DMS) add-on for browsing a local WhatsApp archive. DuxChat is a new implementation inspired by the feature goals of DankChat; it is not a fork, does not reuse its implementation, and is not affiliated with it, Dux Labs or WhatsApp.
+A native, independently written Dux Modular Shell (DMS) add-on for browsing a local WhatsApp archive, with an independent optional Telegram preview. DuxChat is a new implementation inspired by the feature goals of DankChat; it is not a fork, does not reuse its implementation, and is not affiliated with it, Dux Labs or WhatsApp.
 
-**Development preview:** read-only conversations, retained messages with bounded older-page loads and a local filter, explicit account discovery and status, local draft preview and synthetic sending. There is no pairing, remote messaging, background sync, read-receipt transmission, media download, Telegram support or automatic migration in this release.
+**Development preview:** read-only conversations, retained messages with bounded older-page loads and a local filter, explicit account discovery and status, local draft preview and synthetic sending, plus a separate Telegram demo and optional experimental reader. There is no pairing, remote messaging, background sync, read-receipt transmission, media download, live Telegram UI or automatic migration in this release.
 
 ## Install on DMS 2.1.2
 
@@ -36,6 +36,10 @@ qs --no-duplicate --path "$dest/ui/shell.qml"
 ```
 
 Start with **Demo** (synthetic conversations; no local store opened). To view an archive, click Accounts to discover configured names, select a name and click Load. You can also enter a name manually, or explicitly select Default. Account discovery itself does not open a chat archive. DuxChat never selects an account on startup. In a conversation, Older retrieves the previous page when wacli supplies a cursor, up to 5 pages (250 rows before filtering). If a continuation fails or repeats, partial history is discarded and Refresh restarts from the first page. Existing read-only stores without cursor support still show their first page. The filter searches only the messages currently loaded into memory, by visible body and author; it does not search the whole archive or put query text in a process argument. It does not configure or manage the account or launch wacli's sync process. Drafts are held in memory; Preview shows the exact account, recipient identifier and full scrollable body. Demo mode allows one local simulated confirmation; real accounts cannot send from this release. Changing accounts or chats discards drafts; no draft or simulation is saved. Pairing and sync are managed separately by the user with upstream wacli; no need to change existing account settings.
+
+## Telegram preview
+
+Click **Telegram demo** for a separate, entirely synthetic provider preview; no account or dependency is needed. The optional CLI reader is separately documented in [Telegram preview](docs/TELEGRAM.md). It requires a deliberately selected private user-provided configuration and explicit live-read consent. Only fake-client fixtures have been verified; real Telegram UI access is not enabled. No credentials or dependencies are bundled.
 
 ## Why this differs from the old addon
 

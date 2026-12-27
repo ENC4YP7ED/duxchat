@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — 2026-12-27
+
+- Separate native Telegram synthetic provider preview with account and draft isolation; no live Telegram UI.
+- Optional independent experimental Telethon reader: explicit live-read mode, private user-selected config, existing session only, expected-account ID check, exact selected-dialog read, bounded results and generic errors.
+- No default app IDs, session discovery, automatic credential access, pairing, sync, remote send, receipts or media download; no dependency installed by DuxChat.
+- 52 backend tests, including 12 new fake-client and private-config tests; actual native Qt/DMS contract synthetic fixtures pass. No real Telegram session or dependency qualification.
+
 ## 0.3.0 — 2026-12-27
 
 - Read-only older-history continuation using upstream opaque cursor, exact selected scope and validity checks; five-page per-conversation memory cap.

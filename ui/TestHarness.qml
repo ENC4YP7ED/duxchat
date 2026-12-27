@@ -79,7 +79,24 @@ ShellRoot {
                     }
                     panel.clearArchive()
                     if (panel.chats.length !== 0 || panel.messages.length !== 0 || panel.selectedChat !== "") { console.error("DUXCHAT_UI_FAIL stale data"); Qt.exit(1); return }
-                    console.info("DUXCHAT_UI_PASS empty initial state, native panel, explicit synthetic accounts, demo chat list, two message pages, exact in-memory filter, stale cursor discard, one synthetic confirmed draft, duplicate and cross-account rejection, clear")
+                    panel.selectMode("telegram-demo", "")
+                    win.step = 5
+                } else if (win.step === 5 && !panel.busy && panel.chats.length === 2) {
+                    if (panel.chats[0].name !== "Telegram design lab" || panel.selectedChat !== "" ||
+                        panel.canCompose || panel.canSimulate || panel.accounts.length !== 0) {
+                        console.error("DUXCHAT_UI_FAIL Telegram separation"); Qt.exit(1); return
+                    }
+                    panel.selectedChat = panel.chats[0].jid
+                    panel.selectedTitle = panel.chats[0].name
+                    panel.execute("messages", panel.selectedChat)
+                    win.step = 6
+                } else if (win.step === 6 && !panel.busy && panel.messages.length === 2) {
+                    if (panel.messages[0].body !== "Synthetic Telegram preview. No connection made." ||
+                        panel.canCompose || panel.more || panel.canSimulate) {
+                        console.error("DUXCHAT_UI_FAIL Telegram preview"); Qt.exit(1); return
+                    }
+                    panel.clearArchive()
+                    console.info("DUXCHAT_UI_PASS empty initial state, native panel, explicit synthetic accounts, demo chat list, two message pages, exact in-memory filter, stale cursor discard, one synthetic confirmed draft, duplicate and cross-account rejection, separate Telegram synthetic reads, clear")
                     Qt.exit(0)
                 }
             }

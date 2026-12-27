@@ -9,6 +9,7 @@ Rectangle {
     color: "#101010"
     implicitHeight: 540
     property string backendPath: Quickshell.shellDir + "/../backend/adapter.py"
+    readonly property string telegramBackendPath: backendPath.replace(/adapter\.py$/, "telegram_reader.py")
     property bool canExpand: true
     signal expandRequested()
     property string accountMode: ""
@@ -50,7 +51,7 @@ Rectangle {
     }
     property string draftText: ""
     property var preview: null
-    property bool canCompose: !!selectedChat && !!accountMode && !busy
+    property bool canCompose: !!selectedChat && !!accountMode && accountMode !== "telegram-demo" && !busy
     property bool canSimulate: !!preview && !busy && accountMode === "demo" &&
                                preview.mode === accountMode && preview.account === activeAccount &&
                                preview.jid === selectedChat && preview.body === draftText
@@ -126,6 +127,7 @@ Rectangle {
     function selectMode(mode, name) {
         if (busy) return
         clearArchive()
+        if (mode === "telegram-demo") { accounts = []; account.text = "" }
         accountMode = mode
         activeAccount = name || ""
         execute("chats", "")
@@ -141,6 +143,14 @@ Rectangle {
         if (!backendPath) { notice = "Adapter path unavailable."; return }
         const adapter = backendPath
         let argv = ["python3", adapter, kind === "older" ? "messages" : kind]
+        if (accountMode === "telegram-demo") {
+            if (kind === "older") return
+            argv = ["python3", telegramBackendPath, kind, "--demo"]
+            if (kind === "messages") argv.push("--peer", jid)
+            bridge.command = argv
+            bridge.running = true
+            return
+        }
         if (accountMode === "demo") argv.push("--demo")
         else if (accountMode === "named") argv.push("--account", activeAccount)
         else argv.push("--default")
@@ -167,10 +177,18 @@ Rectangle {
                 notice = accounts.length ? "Choose a named account below. No archive has been opened." :
                         "No named accounts configured. Use the explicit Default option for a legacy local store."
             } else if (operation === "chats") {
-                chats = data.rows
+                if (accountMode === "telegram-demo") {
+                    if (data.scope !== "telegram_demo") throw new Error("wrong preview scope")
+                    chats = data.rows.map(function(row) {
+                        return {jid: row.peer, name: row.name, kind: row.kind,
+                                unread_count: row.unread_count, unread: row.unread_count > 0, pinned: false}
+                    })
+                } else chats = data.rows
                 messages = []; selectedChat = ""; selectedTitle = ""
                 notice = chats.length ? "" : "No conversations in the retained archive."
             } else if (operation === "messages" || operation === "older") {
+                if (accountMode === "telegram-demo" && data.scope !== "telegram_demo")
+                    throw new Error("wrong preview scope")
                 const continuation = data.next_cursor || ""
                 if (continuation && seenCursors.includes(continuation)) {
                     invalidateHistory(); return
@@ -180,13 +198,17 @@ Rectangle {
                 messages = appendOlder ? data.rows.concat(messages) : data.rows
                 loadedPages++
                 lastSync = data.last_sync_at || ""
-                more = data.has_more
+                more = data.has_more === true
                 nextCursor = continuation
                 notice = messages.length ? "" : "No retained messages for this conversation."
                 if (appendOlder && !filterText) {
                     Qt.callLater(function() { messageList.positionViewAtIndex(count, ListView.Beginning) })
                 } else if (!appendOlder) Qt.callLater(function() { messageList.positionViewAtEnd() })
             } else {
+                if (accountMode === "telegram-demo") {
+                    notice = "Telegram synthetic preview · no connection or account access"
+                    return
+                }
                 notice = (data.authenticated ? "Linked" : "Not linked") + " · " +
                          (data.archive_available ? "Archive available" : "Archive unavailable") +
                          " · " + data.state
@@ -221,6 +243,7 @@ Rectangle {
             DuxButton { text: "↗ Window"; visible: root.canExpand; onClicked: root.expandRequested() }
         }
         RowLayout {
+            visible: root.accountMode !== "telegram-demo"
             Layout.fillWidth: true
             spacing: 8
             TextField {
@@ -268,13 +291,14 @@ Rectangle {
             Layout.fillWidth: true
             Text {
                 Layout.fillWidth: true
-                text: !root.accountMode ? "No selected account" : root.accountMode === "demo" ? "Synthetic preview" :
+                text: !root.accountMode ? "No selected account" : root.accountMode === "demo" ? "WhatsApp synthetic preview" : root.accountMode === "telegram-demo" ? "Telegram synthetic preview" :
                       root.accountMode === "named" ? "Account: " + root.activeAccount : "Explicit default account"
                 color: root.muted
                 font.pixelSize: 11
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
             }
+            DuxButton { text: root.accountMode === "telegram-demo" ? "WhatsApp demo" : "Telegram demo"; enabled: !root.busy; onClicked: root.selectMode(root.accountMode === "telegram-demo" ? "demo" : "telegram-demo", "") }
             DuxButton { text: "Status"; enabled: root.accountMode.length > 0 && !root.busy; onClicked: root.execute("status", "") }
             DuxButton { text: "Refresh"; enabled: root.accountMode.length > 0 && !root.busy; onClicked: root.execute(root.selectedChat ? "messages" : "chats", root.selectedChat) }
         }
@@ -425,7 +449,7 @@ Rectangle {
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: root.selectedChat !== ""
+                        visible: root.selectedChat !== "" && root.accountMode !== "telegram-demo"
                         spacing: 6
                         TextArea {
                             id: composer

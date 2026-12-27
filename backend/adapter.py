@@ -13,6 +13,7 @@ import time
 MAX_OUTPUT = 2 * 1024 * 1024
 MAX_TEXT = 8192
 MAX_ROWS = 50
+MAX_CURSOR = 4096
 ACCOUNT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}\Z")
 JID = re.compile(r"[0-9]{1,32}(?:[-:.][0-9]{1,32})?@(?:s\.whatsapp\.net|g\.us|lid|newsletter)\Z")
 
@@ -25,7 +26,15 @@ def bounded_text(value, size=MAX_TEXT):
     # No terminal control chars/bidi formatting in visible data. Plain text in QML.
     return "".join(c for c in value[:size] if (ord(c) >= 32 or c in "\n\t") and ord(c) not in (0x061c, 0x200e, 0x200f) and not 0x202a <= ord(c) <= 0x202e and not 0x2066 <= ord(c) <= 0x2069)
 
-def build_command(binary, operation, account=None, default=False, chat=None):
+def valid_cursor(value):
+    # Opaque upstream token; never decode or rewrite it. No flag/control characters.
+    return isinstance(value, str) and 0 < len(value) <= MAX_CURSOR and all(
+        c.isascii() and (c.isalnum() or c in ".-_~+/=") for c in value) and not value.startswith("-")
+
+def build_command(binary, operation, account=None, default=False, chat=None, cursor=None):
+    if cursor is not None and (operation != "messages" or not valid_cursor(cursor)):
+        raise AdapterError("Invalid archive continuation.")
+
     if operation == "accounts":
         if account is not None or default or chat is not None:
             raise AdapterError("Account discovery does not select an account.")
@@ -42,7 +51,10 @@ def build_command(binary, operation, account=None, default=False, chat=None):
     if operation == "status" and chat is None:
         return args + ["doctor"]
     if operation == "messages" and isinstance(chat, str) and JID.fullmatch(chat):
-        return args + ["messages", "list", "--chat", chat, "--limit", str(MAX_ROWS)]
+        command = args + ["messages", "list", "--chat", chat, "--limit", str(MAX_ROWS)]
+        if cursor is not None:
+            command += ["--cursor", cursor]
+        return command
     raise AdapterError("Unsupported operation or invalid chat identity.")
 
 def run_bounded(args, timeout=6.0, cap=MAX_OUTPUT):
@@ -151,8 +163,13 @@ def clean_messages(data, chat):
     src = data.get("source")
     last = bounded_text(src.get("last_sync_at"), 64) if isinstance(src, dict) else ""
     page = data.get("page")
+    has_more = isinstance(page, dict) and page.get("has_more") is True
+    token = page.get("next_cursor") if has_more else None
+    # Older stores can return has_more without a cursor. Never synthesize one.
+    if token not in (None, "") and not valid_cursor(token):
+        raise AdapterError("Invalid archive continuation.")
     return {"rows": result, "scope": "local_archive", "last_sync_at": last,
-            "has_more": isinstance(page, dict) and page.get("has_more") is True}
+            "has_more": has_more, "next_cursor": token or ""}
 
 def clean_accounts(data):
     if not isinstance(data, dict):
@@ -195,7 +212,7 @@ def project(operation, data, chat=None):
 
 DEMO_CHAT = "11111111111@s.whatsapp.net"
 DEMO_GROUP = "123456789-99@g.us"
-def synthetic(operation, chat):
+def synthetic(operation, chat, cursor=None):
     if operation == "accounts" and chat is None:
         return {"accounts": [{"name": "sample-personal"}, {"name": "sample-work"}],
                 "default_account": "sample-personal"}
@@ -203,23 +220,32 @@ def synthetic(operation, chat):
         return [{"jid": DEMO_CHAT, "name": "Design lab", "kind": "dm", "unread": True, "unread_count": 2},
                 {"jid": DEMO_GROUP, "name": "Weekend plans", "kind": "group", "pinned": True}]
     if operation == "messages" and chat in (DEMO_CHAT, DEMO_GROUP):
+        if cursor is not None:
+            if cursor != "demo-older-" + chat.split("@")[0]:
+                raise AdapterError("Invalid synthetic continuation.")
+            return {"messages":[{"ChatJID":chat,"FromMe":False,"SenderName":"Sample contact",
+                        "DisplayText":"Earlier: the design notes are ready.","Timestamp":"2026-01-01T09:00:00Z"}],
+                    "page":{"has_more":False},"source":{"scope":"local_archive","last_sync_at":None}}
         return {"messages": [
             {"ChatJID":chat,"FromMe":True,"DisplayText":"Sounds good — let’s do it.","Timestamp":"2026-01-01T10:02:00Z"},
             {"ChatJID":chat,"FromMe":False,"SenderName":"Sample contact","DisplayText":"A clean start for DuxChat.","Timestamp":"2026-01-01T10:00:00Z"}],
-            "page":{"has_more":False},"source":{"scope":"local_archive","last_sync_at":None}}
+            "page":{"has_more":True,"next_cursor":"demo-older-" + chat.split("@")[0]},"source":{"scope":"local_archive","last_sync_at":None}}
     if operation == "status" and chat is None:
         return {"authenticated":False,"connected":False,"store_error":"Synthetic mode"}
     raise AdapterError("Unknown demo request.")
 
-def request(operation, account=None, default=False, chat=None, demo=False, binary=None):
+def request(operation, account=None, default=False, chat=None, demo=False, binary=None, cursor=None):
+    if cursor is not None and (operation != "messages" or not valid_cursor(cursor)):
+        raise AdapterError("Invalid archive continuation.")
+
     if demo:
         if account is not None or default:
             raise AdapterError("Demo mode cannot select an account.")
-        return {"demo": True, **project(operation, synthetic(operation,chat),chat)}
+        return {"demo": True, **project(operation, synthetic(operation,chat,cursor),chat)}
     executable = binary or shutil.which("wacli")
     if not executable:
         raise AdapterError("wacli is not installed or not on PATH.")
-    args = build_command(executable, operation, account, default, chat)
+    args = build_command(executable, operation, account, default, chat, cursor)
     status, raw = run_bounded(args)
     return {"demo": False, **project(operation, decode_envelope(status,raw),chat)}
 
@@ -231,9 +257,10 @@ def main():
     group.add_argument("--default", action="store_true")
     group.add_argument("--account")
     parser.add_argument("--chat")
+    parser.add_argument("--cursor")
     args = parser.parse_args()
     try:
-        body = request(args.operation, args.account, args.default, args.chat, args.demo)
+        body = request(args.operation, args.account, args.default, args.chat, args.demo, cursor=args.cursor)
         print(json.dumps({"ok":True,"data":body}, ensure_ascii=True, separators=(",",":")))
         return 0
     except AdapterError as exc:

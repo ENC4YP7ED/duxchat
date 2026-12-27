@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — 2026-12-27
+
+- Read-only older-history continuation using upstream opaque cursor, exact selected scope and validity checks; five-page per-conversation memory cap.
+- Cursor failure/repetition discards partial history; refresh starts at first page. Legacy stores without migration-supported cursors continue to show their first page.
+- Private in-memory body/author filter over loaded rows; no query sent to the process or external service. No full-archive search claim.
+- 40 backend tests, fresh native Qt and DMS contract fixture replay; only fake/synthetic messages used.
+- Documented real-send contract review: CLI body passed as argv, upstream acceptance is not delivery, upstream reconnect retry exists, ambiguous results require manual reconciliation. No writable interface added.
+
 ## 0.2.0 — 2026-12-27
 
 - Explicit named account discovery with a read-only wacli accounts list; only names and configured default marker are shown, never paths.

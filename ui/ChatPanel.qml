@@ -16,6 +16,7 @@ Rectangle {
     property string selectedChat: ""
     property string selectedTitle: ""
     property string operation: ""
+    property var accounts: []
     property var chats: []
     property var messages: []
     property string notice: "Choose an account or explore the synthetic preview."
@@ -27,6 +28,39 @@ Rectangle {
     property string panel: "#171717"
     property string lastSync: ""
     property bool more: false
+    property string draftText: ""
+    property var preview: null
+    property bool canCompose: !!selectedChat && !!accountMode && !busy
+    property bool canSimulate: !!preview && !busy && accountMode === "demo" &&
+                               preview.mode === accountMode && preview.account === activeAccount &&
+                               preview.jid === selectedChat && preview.body === draftText
+
+    onSelectedChatChanged: clearDraft()
+    onActiveAccountChanged: clearDraft()
+    onAccountModeChanged: clearDraft()
+    onDraftTextChanged: preview = null
+
+    function clearDraft() {
+        draftText = ""; preview = null
+    }
+    function previewDraft() {
+        if (!canCompose || !draftText.trim() || draftText.length > 2000) return false
+        // Every preview is bound to the exact selected account, recipient and draft.
+        preview = { mode: accountMode, account: activeAccount, jid: selectedChat,
+                    title: selectedTitle, body: draftText }
+        return true
+    }
+    function simulateSend() {
+        if (!canSimulate) return false
+        const confirmed = preview
+        // Consume before updating the display; repeated confirmation is a no-op.
+        clearDraft()
+        messages = messages.concat([{author: "You · simulation", body: confirmed.body,
+                                    mine: true, at: ""}])
+        notice = "Synthetic message added locally. Nothing was sent."
+        Qt.callLater(function() { messageList.positionViewAtEnd() })
+        return true
+    }
 
     component DuxButton: Button {
         id: button
@@ -49,7 +83,21 @@ Rectangle {
         }
     }
 
+    function discoverAccounts(synthetic) {
+        if (busy) return
+        clearArchive()
+        accounts = []
+        accountMode = ""; activeAccount = ""
+        operation = "accounts"
+        notice = "Reading configured account names…"
+        if (!backendPath) { notice = "Adapter path unavailable."; return }
+        let argv = ["python3", backendPath, "accounts"]
+        if (synthetic) argv.push("--demo")
+        bridge.command = argv
+        bridge.running = true
+    }
     function clearArchive() {
+        clearDraft()
         chats = []; messages = []; selectedChat = ""; selectedTitle = ""; lastSync = ""; more = false
     }
     function selectMode(mode, name) {
@@ -62,7 +110,7 @@ Rectangle {
     function execute(kind, jid) {
         if (busy || !accountMode) return
         operation = kind
-        if (kind === "messages") { messages = []; lastSync = ""; more = false }
+        if (kind === "messages") { preview = null; messages = []; lastSync = ""; more = false }
         notice = "Reading " + (kind === "status" ? "local status" : kind) + "…"
         if (!backendPath) { notice = "Adapter path unavailable."; return }
         const adapter = backendPath
@@ -83,7 +131,11 @@ Rectangle {
                 return
             }
             const data = response.data
-            if (operation === "chats") {
+            if (operation === "accounts") {
+                accounts = data.rows
+                notice = accounts.length ? "Choose a named account below. No archive has been opened." :
+                        "No named accounts configured. Use the explicit Default option for a legacy local store."
+            } else if (operation === "chats") {
                 chats = data.rows
                 messages = []; selectedChat = ""; selectedTitle = ""
                 notice = chats.length ? "" : "No conversations in the retained archive."
@@ -148,9 +200,27 @@ Rectangle {
                 }
                 onAccepted: if (text.trim()) root.selectMode("named", text.trim())
             }
+            DuxButton { text: "Accounts"; enabled: !root.busy; onClicked: root.discoverAccounts(false) }
             DuxButton { text: "Load"; enabled: !root.busy && account.text.trim().length > 0; onClicked: root.selectMode("named", account.text.trim()) }
             DuxButton { text: "Default"; enabled: !root.busy; onClicked: root.selectMode("default", "") }
             DuxButton { text: "Demo"; enabled: !root.busy; onClicked: root.selectMode("demo", "") }
+        }
+        RowLayout {
+            visible: root.accounts.length > 0
+            Layout.fillWidth: true
+            ComboBox {
+                id: chooser
+                Layout.fillWidth: true
+                enabled: !root.busy
+                model: root.accounts
+                textRole: "name"
+                currentIndex: -1
+                displayText: currentIndex < 0 ? "Choose named account" : root.accounts[currentIndex].name +
+                             (root.accounts[currentIndex].default ? " (configured default)" : "")
+                onActivated: account.text = root.accounts[index].name
+                font.pixelSize: 12
+            }
+            Text { text: "Selection does not open the archive"; color: root.muted; font.pixelSize: 10 }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -272,7 +342,74 @@ Rectangle {
                         }
                     }
                     Text { visible: root.more; Layout.fillWidth: true; text: "More local history exists. Pagination is not yet available."; font.pixelSize: 10; color: root.muted; wrapMode: Text.Wrap }
-                    Text { Layout.fillWidth: true; text: "Sending and read receipts are disabled in this preview."; color: root.muted; font.pixelSize: 10; wrapMode: Text.Wrap }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: root.selectedChat !== ""
+                        spacing: 6
+                        TextArea {
+                            id: composer
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 64
+                            enabled: root.canCompose && !root.preview
+                            placeholderText: "Write a draft (local only)"
+                            textFormat: TextEdit.PlainText
+                            wrapMode: TextEdit.Wrap
+                            color: root.themeText
+                            font.pixelSize: 13
+                            selectByMouse: true
+                            onTextChanged: if (text !== root.draftText) {
+                                root.draftText = text.slice(0,2000)
+                                if (text !== root.draftText) text = root.draftText
+                            }
+                            Connections {
+                                target: root
+                                function onDraftTextChanged() {
+                                    if (composer.text !== root.draftText) composer.text = root.draftText
+                                }
+                            }
+                            background: Rectangle { radius: 8; color: "#202020"; border.color: "#383838" }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { Layout.fillWidth: true; text: root.draftText.length + " / 2000"; color: root.muted; font.pixelSize: 10 }
+                            DuxButton { text: "Preview"; enabled: root.canCompose && !!root.draftText.trim() && !root.preview; onClicked: root.previewDraft() }
+                            DuxButton { text: "Clear"; enabled: !root.busy && !!root.draftText; onClicked: root.clearDraft() }
+                        }
+                        Rectangle {
+                            visible: !!root.preview
+                            Layout.fillWidth: true
+                            implicitHeight: review.implicitHeight + 16
+                            radius: 8; color: "#242424"; border.color: "#515151"
+                            ColumnLayout {
+                                id: review
+                                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                                anchors.margins: 8
+                                Text { Layout.fillWidth: true; text: root.preview ? "Account: " + (root.preview.mode === "demo" ? "Synthetic" : root.preview.account || "Default") : ""; color: root.muted; textFormat: Text.PlainText; font.pixelSize: 11; wrapMode: Text.Wrap }
+                                Text { Layout.fillWidth: true; text: root.preview ? "To: " + root.preview.title + " (" + root.preview.jid + ")" : ""; color: root.themeText; textFormat: Text.PlainText; font.pixelSize: 11; wrapMode: Text.Wrap }
+                                ScrollView {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 62
+                                    clip: true
+                                    TextArea {
+                                        text: root.preview ? root.preview.body : ""
+                                        readOnly: true
+                                        textFormat: TextEdit.PlainText
+                                        wrapMode: TextEdit.Wrap
+                                        color: root.themeText
+                                        font.pixelSize: 12
+                                        selectByMouse: true
+                                    }
+                                }
+                                Text { Layout.fillWidth: true; text: "Preview only; remote sending is not available."; color: root.muted; font.pixelSize: 10; wrapMode: Text.Wrap }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    DuxButton { text: "Edit"; enabled: !root.busy; onClicked: root.preview = null }
+                                    DuxButton { text: "Simulate send"; visible: root.accountMode === "demo"; enabled: root.canSimulate; onClicked: root.simulateSend() }
+                                }
+                            }
+                        }
+                    }
+                    Text { Layout.fillWidth: true; text: "Remote sends and read receipts are disabled."; color: root.muted; font.pixelSize: 10; wrapMode: Text.Wrap }
                 }
             }
         }

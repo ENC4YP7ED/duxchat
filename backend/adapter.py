@@ -26,6 +26,10 @@ def bounded_text(value, size=MAX_TEXT):
     return "".join(c for c in value[:size] if (ord(c) >= 32 or c in "\n\t") and ord(c) not in (0x061c, 0x200e, 0x200f) and not 0x202a <= ord(c) <= 0x202e and not 0x2066 <= ord(c) <= 0x2069)
 
 def build_command(binary, operation, account=None, default=False, chat=None):
+    if operation == "accounts":
+        if account is not None or default or chat is not None:
+            raise AdapterError("Account discovery does not select an account.")
+        return [binary, "--read-only", "--json", "--timeout", "4s", "accounts", "list"]
     if bool(account is not None) == bool(default):
         raise AdapterError("Choose exactly one explicit account mode.")
     if account is not None and (not ACCOUNT.fullmatch(account) or ".." in account):
@@ -150,6 +154,25 @@ def clean_messages(data, chat):
     return {"rows": result, "scope": "local_archive", "last_sync_at": last,
             "has_more": isinstance(page, dict) and page.get("has_more") is True}
 
+def clean_accounts(data):
+    if not isinstance(data, dict):
+        raise AdapterError("Invalid local account list.")
+    # Allow bounded named accounts only. Store/config paths are never surfaced.
+    rows = []
+    seen = set()
+    default_name = data.get("default_account")
+    for row in row_list(data.get("accounts")):
+        name = row.get("name")
+        if not isinstance(name, str) or not ACCOUNT.fullmatch(name) or ".." in name:
+            raise AdapterError("Invalid local account name.")
+        if name in seen:
+            raise AdapterError("Duplicate local account name.")
+        seen.add(name)
+        rows.append({"name": name, "default": name == default_name})
+    if default_name and (not isinstance(default_name, str) or default_name not in seen):
+        raise AdapterError("Configured default account is unavailable.")
+    return {"rows": rows, "scope": "local_configuration"}
+
 def clean_status(data):
     if not isinstance(data, dict):
         raise AdapterError("Invalid local status.")
@@ -160,6 +183,8 @@ def clean_status(data):
             "scope": "local_archive"}
 
 def project(operation, data, chat=None):
+    if operation == "accounts":
+        return clean_accounts(data)
     if operation == "chats":
         return clean_chats(data)
     if operation == "messages":
@@ -171,6 +196,9 @@ def project(operation, data, chat=None):
 DEMO_CHAT = "11111111111@s.whatsapp.net"
 DEMO_GROUP = "123456789-99@g.us"
 def synthetic(operation, chat):
+    if operation == "accounts" and chat is None:
+        return {"accounts": [{"name": "sample-personal"}, {"name": "sample-work"}],
+                "default_account": "sample-personal"}
     if operation == "chats" and chat is None:
         return [{"jid": DEMO_CHAT, "name": "Design lab", "kind": "dm", "unread": True, "unread_count": 2},
                 {"jid": DEMO_GROUP, "name": "Weekend plans", "kind": "group", "pinned": True}]
@@ -197,8 +225,8 @@ def request(operation, account=None, default=False, chat=None, demo=False, binar
 
 def main():
     parser = argparse.ArgumentParser(description="DuxChat read-only archive adapter")
-    parser.add_argument("operation", choices=("status","chats","messages"))
-    group = parser.add_mutually_exclusive_group(required=True)
+    parser.add_argument("operation", choices=("accounts","status","chats","messages"))
+    group = parser.add_mutually_exclusive_group(required=False)
     group.add_argument("--demo", action="store_true")
     group.add_argument("--default", action="store_true")
     group.add_argument("--account")

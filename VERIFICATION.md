@@ -1,0 +1,14 @@
+# Verification receipt — 0.1.0 preview
+
+Environment: Linux x86-64, DMS 2.1.2, Quickshell 0.3.2, wacli 0.31.0, Python 3.
+
+- 26 Python tests passed: argument allowlist, explicit account choice, invalid identity/flags, shape validation, duplicate keys and response errors, redacted projection, cross-chat/tombstone omission, output/time limits, actual fake executable and local CLI entry point.
+- Native Quickshell Qt offscreen panel test passed: blank startup; actual Python process receives synthetic chat list; selected demo conversation reads two messages; prior archive state clears.
+- Synthetic DMS-contract QML harness passed: actual bar pill and vertical pill objects, popout, plugin-relative adapter path and synthetic read. This uses a purpose-built test double for the DMS host; it is not live activation.
+- Standalone regular-window config loaded in Qt offscreen; no real desktop input or live session used.
+- Actual installed wacli 0.31.0 global --read-only option and command help verified; isolated empty HOME/status returned unlinked/archive unavailable; isolated chats request failed closed, zero files created. No real user store opened.
+- Official DMS PluginComponent popout/launch hooks, Theme.surfaceText, getPluginPath and plugin-scan IPC were checked against installed DMS 2.1.2. Live DMS activation, real linked account reads and network connectivity are **not verified** here.
+- No account mutation, real send/auth/sync, network messaging, real personal data, compiled objects, or dependency bundling. Only independent authored source and synthetic QA are distributed.
+
+Reproduce with `sh verify.sh --ui` in a disposable extracted workspace. Real account qualification needs explicit selection by the user.
+

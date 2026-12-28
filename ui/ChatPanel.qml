@@ -332,13 +332,31 @@ Rectangle {
                         Layout.fillHeight: true
                         clip: true
                         model: root.chats
+                        activeFocusOnTab: count > 0
+                        keyNavigationEnabled: true
+                        Accessible.name: "Conversations"
+
+                        function openCurrentChat() {
+                            if (root.busy || currentIndex < 0 || currentIndex >= count) return
+                            const chat = root.chats[currentIndex]
+                            root.selectedChat = chat.jid
+                            root.selectedTitle = chat.name
+                            root.execute("messages", chat.jid)
+                        }
+
+                        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) openCurrentChat() }
+                        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) openCurrentChat() }
+                        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) openCurrentChat() }
                         spacing: 3
                         delegate: Rectangle {
                             required property var modelData
+                            required property int index
                             width: chatList.width
                             height: 58
                             radius: 7
                             color: modelData.jid === root.selectedChat ? root.highlight : "transparent"
+                            border.width: chatList.activeFocus && ListView.isCurrentItem ? 1 : 0
+                            border.color: root.themeText
                             RowLayout {
                                 anchors.fill: parent; anchors.margins: 8; spacing: 6
                                 Rectangle {
@@ -357,9 +375,8 @@ Rectangle {
                                 enabled: !root.busy
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    root.selectedChat = modelData.jid
-                                    root.selectedTitle = modelData.name
-                                    root.execute("messages", modelData.jid)
+                                    chatList.currentIndex = index
+                                    chatList.openCurrentChat()
                                 }
                             }
                         }

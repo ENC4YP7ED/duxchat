@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Conversations can be browsed with Tab and the arrow keys and opened with Enter or Space. A focus outline distinguishes the highlighted row from the open conversation. Mouse behavior remains unchanged.
+
 ## 0.4.0 — 2026-12-27
 
 - Separate native Telegram synthetic provider preview with account and draft isolation; no live Telegram UI.

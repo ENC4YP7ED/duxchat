@@ -19,3 +19,7 @@ Reproduce with `sh verify.sh --ui` in a disposable extracted workspace. Real acc
 ## 0.1.1 icon-only update
 
 Re-ran all backend and optional UI checks after replacing both pills with the native Dux forum icon. The isolated widget test checks the icon name in both orientations; 26/26 backend tests and both QML harnesses passed. Live activation was separately verified by the installation check; no account data accessed. The 0.2.0 candidate retains that change.
+
+## Unreleased: keyboard conversation navigation
+
+On the public 0.4.0 preview, Tab from Refresh skipped Conversations (the keyboard fixture reached READY, then failed waiting for LIST). The same native Quickshell fixture with the candidate reached the list, moved the focus to the second row without opening it, opened it with Return, moved back without changing the open chat, opened the first row with Space, and tabbed out. A real mouse click then reopened the second row. Both opens used only the synthetic demo adapter on an isolated Xvfb display. The pre-existing 52 backend tests, offscreen panel checks, and DMS contract fixture also passed. Running-shell activation, real accounts and screen-reader testing are outside this result.

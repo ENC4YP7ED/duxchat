@@ -1,4 +1,4 @@
-# DuxChat 0.5.0
+# DuxChat 0.5.1
 
 A native, independently written Dux Modular Shell (DMS) add-on for browsing a local WhatsApp archive, with an independent optional Telegram preview. DuxChat is a new implementation inspired by the feature goals of DankChat; it is not a fork, does not reuse its implementation, and is not affiliated with it, Dux Labs or WhatsApp.
 

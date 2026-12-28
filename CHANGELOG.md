@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Keep the entire local draft review and its Edit/Simulate actions reachable in the standard popout and minimum-size window. Long drafts and recipient details scroll in a bounded review view; editing preserves loaded history and draft text. Shorter windows use compact spacing.
+- Native DMS 2.1.2 synthetic layout regression uses a fresh isolated display, tests full-draft scrolling and exercises the visible Edit and local simulated confirmation buttons.
+
 ## 0.5.0 — 2026-12-28
 
 - Conversations can be browsed with Tab and the arrow keys and opened with Enter or Space. A focus outline distinguishes the highlighted row from the open conversation. Mouse behavior remains unchanged.

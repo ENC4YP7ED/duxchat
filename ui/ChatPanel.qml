@@ -8,6 +8,8 @@ Rectangle {
     id: root
     color: "#101010"
     implicitHeight: 540
+    readonly property bool compactLayout: height < implicitHeight
+    readonly property bool reviewing: !!preview
     property string backendPath: Quickshell.shellDir + "/../backend/adapter.py"
     readonly property string telegramBackendPath: backendPath.replace(/adapter\.py$/, "telegram_reader.py")
     property bool canExpand: true
@@ -87,8 +89,8 @@ Rectangle {
 
     component DuxButton: Button {
         id: button
-        padding: 9
-        horizontalPadding: 13
+        padding: root.compactLayout ? 6 : 9
+        horizontalPadding: root.compactLayout ? 11 : 13
         font.pixelSize: 12
         contentItem: Text {
             text: button.text
@@ -230,8 +232,8 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 12
+        anchors.margins: root.compactLayout ? 10 : 16
+        spacing: root.compactLayout ? 7 : 12
         RowLayout {
             Layout.fillWidth: true
             ColumnLayout {
@@ -257,7 +259,7 @@ Rectangle {
                 placeholderTextColor: "#919191"
                 selectionColor: "#bdbdbd"
                 selectedTextColor: "#101010"
-                padding: 10
+                padding: root.compactLayout ? 7 : 10
                 background: Rectangle {
                     radius: 8
                     color: "#181818"
@@ -390,13 +392,15 @@ Rectangle {
                 color: root.panel
                 border.color: root.borderColor
                 ColumnLayout {
-                    anchors.fill: parent; anchors.margins: 12; spacing: 9
+                    anchors.fill: parent
+                    anchors.margins: root.compactLayout ? 8 : 12
+                    spacing: root.compactLayout ? 6 : 9
                     Text { Layout.fillWidth: true; text: root.selectedTitle || "Select a conversation"; textFormat: Text.PlainText; color: root.themeText; font.pixelSize: 16; font.bold: true; elide: Text.ElideRight }
                     Text { visible: root.lastSync !== ""; Layout.fillWidth: true; text: "Last recorded sync: " + root.lastSync; color: root.muted; textFormat: Text.PlainText; font.pixelSize: 10; elide: Text.ElideRight }
                     Rectangle { Layout.fillWidth: true; height: 1; color: root.borderColor }
                     RowLayout {
                         Layout.fillWidth: true
-                        visible: root.selectedChat !== ""
+                        visible: root.selectedChat !== "" && !root.reviewing
                         TextField {
                             id: filterField
                             Layout.fillWidth: true
@@ -420,6 +424,7 @@ Rectangle {
                     }
                     ListView {
                         id: messageList
+                        visible: !root.reviewing
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
@@ -450,7 +455,7 @@ Rectangle {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        visible: root.more
+                        visible: root.more && !root.reviewing
                         Text {
                             Layout.fillWidth: true
                             text: root.loadedPages >= root.pageBudget ? "Loaded page limit reached." :
@@ -466,12 +471,12 @@ Rectangle {
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: root.selectedChat !== "" && root.accountMode !== "telegram-demo"
+                        visible: root.selectedChat !== "" && root.accountMode !== "telegram-demo" && !root.reviewing
                         spacing: 6
                         TextArea {
                             id: composer
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 64
+                            Layout.preferredHeight: root.compactLayout ? 44 : 64
                             enabled: root.canCompose && !root.preview
                             placeholderText: "Write a draft (local only)"
                             textFormat: TextEdit.PlainText
@@ -497,22 +502,35 @@ Rectangle {
                             DuxButton { text: "Preview"; enabled: root.canCompose && !!root.draftText.trim() && !root.preview; onClicked: root.previewDraft() }
                             DuxButton { text: "Clear"; enabled: !root.busy && !!root.draftText; onClicked: root.clearDraft() }
                         }
-                        Rectangle {
-                            visible: !!root.preview
-                            Layout.fillWidth: true
-                            implicitHeight: review.implicitHeight + 16
-                            radius: 8; color: "#242424"; border.color: "#515151"
-                            ColumnLayout {
-                                id: review
-                                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                                anchors.margins: 8
-                                Text { Layout.fillWidth: true; text: root.preview ? "Account: " + (root.preview.mode === "demo" ? "Synthetic" : root.preview.account || "Default") : ""; color: root.muted; textFormat: Text.PlainText; font.pixelSize: 11; wrapMode: Text.Wrap }
-                                Text { Layout.fillWidth: true; text: root.preview ? "To: " + root.preview.title + " (" + root.preview.jid + ")" : ""; color: root.themeText; textFormat: Text.PlainText; font.pixelSize: 11; wrapMode: Text.Wrap }
-                                ScrollView {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 62
-                                    clip: true
+                    }
+                    Rectangle {
+                        visible: root.reviewing
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 0
+                        radius: 8; color: "#242424"; border.color: "#515151"
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: root.compactLayout ? 6 : 8
+                            spacing: 6
+                            ScrollView {
+                                id: reviewScroll
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                contentWidth: availableWidth
+                                contentHeight: reviewDetails.implicitHeight
+                                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                                ColumnLayout {
+                                    id: reviewDetails
+                                    width: reviewScroll.availableWidth
+                                    height: implicitHeight
+                                    spacing: 5
+                                    Text { Layout.fillWidth: true; text: root.preview ? "Account: " + (root.preview.mode === "demo" ? "Synthetic" : root.preview.account || "Default") : ""; color: root.muted; textFormat: Text.PlainText; font.pixelSize: 11; wrapMode: Text.Wrap }
+                                    Text { Layout.fillWidth: true; text: root.preview ? "To: " + root.preview.title + " (" + root.preview.jid + ")" : ""; color: root.themeText; textFormat: Text.PlainText; font.pixelSize: 11; wrapMode: Text.Wrap }
                                     TextArea {
+                                        Layout.fillWidth: true
                                         text: root.preview ? root.preview.body : ""
                                         readOnly: true
                                         textFormat: TextEdit.PlainText
@@ -522,12 +540,12 @@ Rectangle {
                                         selectByMouse: true
                                     }
                                 }
-                                Text { Layout.fillWidth: true; text: "Preview only; remote sending is not available."; color: root.muted; font.pixelSize: 10; wrapMode: Text.Wrap }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    DuxButton { text: "Edit"; enabled: !root.busy; onClicked: root.preview = null }
-                                    DuxButton { text: "Simulate send"; visible: root.accountMode === "demo"; enabled: root.canSimulate; onClicked: root.simulateSend() }
-                                }
+                            }
+                            Text { Layout.fillWidth: true; text: "Preview only; remote sending is not available."; color: root.muted; font.pixelSize: 10; wrapMode: Text.Wrap }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                DuxButton { text: "Edit"; enabled: !root.busy; onClicked: root.preview = null }
+                                DuxButton { text: "Simulate send"; visible: root.accountMode === "demo"; enabled: root.canSimulate; onClicked: root.simulateSend() }
                             }
                         }
                     }

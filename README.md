@@ -1,4 +1,4 @@
-# DuxChat 0.5.1
+# DuxChat 0.5.2
 
 A native, independently written Dux Modular Shell (DMS) add-on for browsing a local WhatsApp archive, with an independent optional Telegram preview. DuxChat is a new implementation inspired by the feature goals of DankChat; it is not a fork, does not reuse its implementation, and is not affiliated with it, Dux Labs or WhatsApp.
 
@@ -64,3 +64,7 @@ See [verification](VERIFICATION.md), [roadmap](docs/ROADMAP.md), [architecture](
 
 MIT for the independently authored code and documentation, see [LICENSE](LICENSE). DMS, Quickshell and wacli are external dependencies and retain their own licenses. DankChat is credited as feature inspiration only; no source or assets are copied. Built by Olivia.
 
+
+### Native review keyboard regression
+
+Optional isolated DMS 2.1.2 fixtures: `bash tests/native-focus/run-focus.sh` and `bash tests/native-close/run-focus.sh`. They use a disposable offline Bubblewrap/Xvfb environment with the installed runtime source mounted read-only. The close fixture instantiates the genuine native PluginPopout content wrapper with no screen; it tests fallback Escape cancellation, not compositor-level layer-shell focus or animation. DMS 2.2.2 has not been qualified.

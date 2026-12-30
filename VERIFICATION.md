@@ -1,4 +1,4 @@
-# Verification receipts — 0.5.1 preview
+# Verification receipts — 0.5.2 preview
 
 ## Prior 0.4.0 preview baseline
 
@@ -29,3 +29,9 @@ On the public 0.4.0 preview, Tab from Refresh skipped Conversations (the keyboar
 ## 0.5.1 preview: compact draft review
 
 Reproduced against exact public 0.5.0 using installed DMS 2.1.2 PluginService and Quickshell 0.3.2, with a synthetic demo in a private Xvfb display inside Bubblewrap. Baseline failed 3 of 4 geometry states: 700×540 preview placed Edit/Simulate at y566–601; at the standalone window's 600×440 minimum, compose collapsed its message viewport and preview extended the footer to y632. Candidate keeps the 700×540 review controls at y446–481; 600×440 compose history has 65px of viewport and review controls sit at y367–396. The 34-line draft scrolls from the top to the full extent; the controls remain inside the panel as it scrolls. Real private Xvfb clicks Edit (preserves the draft, recipient and two loaded synthetic messages) and Simulate send (one synthetic row, duplicate confirmation rejected). All 52 prior Python tests, both QML suites and the keyboard/mouse test passed. The optional native-layout test only copies the known plugin files into a clean isolated fixture, mounts them read-only and uses separate XDG directories, no host runtime/home/devices or network. No production DMS installation or live messaging/account qualification.
+
+## 0.5.2 focus-fix source candidate
+
+The same ChatPanel.qml SHA-256 09a27aa00459ee5f186b8f977eaab0b05cd9126e5b2c5fbd72f444be42826bc3 passed the native DMS 2.1.2 review sequence (ten ordered markers, 41 thermal samples, peak 62 C) and genuine PluginPopout fallback Escape sequence (six ordered markers, 33 samples, peak 53 C). Explicit Preview/Edit/caret restoration, one deliberate synthetic confirmation and duplicate rejection were verified. Two fallback Escape closures preserved draft and two original synthetic rows with zero sends; reopening selected the native wrapper, not Simulate. The fixture controls outside focus and visibility, not Wayland layer-shell compositor behavior; no compositor-level close animation/grab/restoration claim. No DMS 2.2.2, live shell, real messaging/account or network qualification.
+
+Release-stage replay of the exact 0.5.2 runtime bytes: 52/52 Python tests, Qt offscreen panel, DMS widget contract, native review focus and native fallback Escape all passed (81 thermal samples, peak 57 C). Existing keyboard-navigation and actual native DMS compact layout/click regression also passed (44 samples, peak 57 C), including minimum 600×440 review scroll and exact one local simulated confirmation. Both public fixture runners were replayed after removing the host-specific home path from their namespace checks (71 samples, peak 56 C). All isolated transient units stopped; no real messages, credentials, production shell changes or network access. No assertion of live Wayland compositor behavior or DMS 2.2.2 compatibility is made.

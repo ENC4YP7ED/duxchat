@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 — 2026-12-30
+
+- Keyboard Preview hands focus to Edit, never Simulate. Explicit Edit restores the composer and its saved caret; successful local synthetic confirmation restores the empty composer. No new Escape override, remote actions or account changes.
+- Add isolated native DMS 2.1.2 review-focus and fallback Escape regression fixtures. Wayland compositor behavior and DMS 2.2.2 remain unqualified.
+
 ## 0.5.1 — 2026-12-28
 
 - Keep the entire local draft review and its Edit/Simulate actions reachable in the standard popout and minimum-size window. Long drafts and recipient details scroll in a bounded review view; editing preserves loaded history and draft text. Shorter windows use compact spacing.

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 
@@ -53,6 +54,7 @@ Rectangle {
     }
     property string draftText: ""
     property var preview: null
+    property int reviewCursorPosition: 0
     property bool canCompose: !!selectedChat && !!accountMode && accountMode !== "telegram-demo" && !busy
     property bool canSimulate: !!preview && !busy && accountMode === "demo" &&
                                preview.mode === accountMode && preview.account === activeAccount &&
@@ -70,6 +72,7 @@ Rectangle {
     }
     function previewDraft() {
         if (!canCompose || !draftText.trim() || draftText.length > 2000) return false
+        reviewCursorPosition = composer.cursorPosition
         // Every preview is bound to the exact selected account, recipient and draft.
         preview = { mode: accountMode, account: activeAccount, jid: selectedChat,
                     title: selectedTitle, body: draftText }
@@ -85,6 +88,18 @@ Rectangle {
         notice = "Synthetic message added locally. Nothing was sent."
         Qt.callLater(function() { messageList.positionViewAtEnd() })
         return true
+    }
+
+    // Transfer focus only during the explicit in-window action; never from an invalidation or a delayed callback.
+    function focusVisibleControl(control, hostWindow) {
+        if (!hostWindow || root.Window.window !== hostWindow || !root.Window.active ||
+            !root.visible || !control.visible || !control.enabled) return false
+        control.forceActiveFocus()
+        return control.activeFocus
+    }
+    function focusComposer(position, hostWindow) {
+        if (!reviewing && canCompose && focusVisibleControl(composer, hostWindow))
+            composer.cursorPosition = Math.max(0, Math.min(position, composer.length))
     }
 
     component DuxButton: Button {
@@ -499,7 +514,15 @@ Rectangle {
                         RowLayout {
                             Layout.fillWidth: true
                             Text { Layout.fillWidth: true; text: root.draftText.length + " / 2000"; color: root.muted; font.pixelSize: 10 }
-                            DuxButton { text: "Preview"; enabled: root.canCompose && !!root.draftText.trim() && !root.preview; onClicked: root.previewDraft() }
+                            DuxButton {
+                                text: "Preview"
+                                enabled: root.canCompose && !!root.draftText.trim() && !root.preview
+                                onClicked: {
+                                    const hostWindow = root.Window.window
+                                    if (root.previewDraft() && root.reviewing)
+                                        root.focusVisibleControl(reviewEdit, hostWindow)
+                                }
+                            }
                             DuxButton { text: "Clear"; enabled: !root.busy && !!root.draftText; onClicked: root.clearDraft() }
                         }
                     }
@@ -544,8 +567,26 @@ Rectangle {
                             Text { Layout.fillWidth: true; text: "Preview only; remote sending is not available."; color: root.muted; font.pixelSize: 10; wrapMode: Text.Wrap }
                             RowLayout {
                                 Layout.fillWidth: true
-                                DuxButton { text: "Edit"; enabled: !root.busy; onClicked: root.preview = null }
-                                DuxButton { text: "Simulate send"; visible: root.accountMode === "demo"; enabled: root.canSimulate; onClicked: root.simulateSend() }
+                                DuxButton {
+                                    id: reviewEdit
+                                    text: "Edit"
+                                    enabled: !root.busy
+                                    onClicked: {
+                                        if (!root.reviewing) return
+                                        const hostWindow = root.Window.window
+                                        root.preview = null
+                                        root.focusComposer(root.reviewCursorPosition, hostWindow)
+                                    }
+                                }
+                                DuxButton {
+                                    text: "Simulate send"
+                                    visible: root.accountMode === "demo"
+                                    enabled: root.canSimulate
+                                    onClicked: {
+                                        const hostWindow = root.Window.window
+                                        if (root.simulateSend()) root.focusComposer(0, hostWindow)
+                                    }
+                                }
                             }
                         }
                     }
